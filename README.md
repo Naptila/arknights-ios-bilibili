@@ -9,20 +9,30 @@
 ## Quantumult X 配置
 
 1. 在 **设置 -> MitM** 中生成、安装并前往 iOS `设置 -> 通用 -> 关于本机 -> 证书信任设置` 信任根证书。
-2. 在 **设置 -> 重写 -> 引用 -> `+`** 中添加订阅链接：
-   ```text
-   https://raw.githubusercontent.com/Naptila/arknights-ios-bilibili/main/quantumultx/arknights-ios-bilibili.conf
-   ```
+2. 在 **设置 -> 重写 -> 引用 -> `+`** 中添加以下任一订阅链接：
+   - GitHub Raw：
+     ```text
+     https://raw.githubusercontent.com/Naptila/arknights-ios-bilibili/main/quantumultx/arknights-ios-bilibili.conf
+     ```
+   - 国内备用镜像：
+     ```text
+     https://dl.naptila.cc/quantumultx/arknights-ios-bilibili.conf
+     ```
 3. 开启 **MitM** 与 **重写** 总开关。
 
 ## Shadowrocket 配置
 
 1. 在 **配置 -> 当前配置 `(i)` -> HTTPS 解密** 中开启开关，生成、安装并在 iOS 证书信任设置中信任 CA 证书。
-2. 在 **配置 -> 模块 -> `+`** 中添加并启用模块链接：
-   ```text
-   https://raw.githubusercontent.com/Naptila/arknights-ios-bilibili/main/shadowrocket/arknights-ios-bilibili.sgmodule
-   ```
-3. 首页 **「全局路由」** 建议设为 **直连**（首次拉取远程模块与脚本需可访问 GitHub，缓存后即可全程直连）。
+2. 在 **配置 -> 模块 -> `+`** 中添加并启用以下任一模块链接：
+   - GitHub Raw：
+     ```text
+     https://raw.githubusercontent.com/Naptila/arknights-ios-bilibili/main/shadowrocket/arknights-ios-bilibili.sgmodule
+     ```
+   - 国内备用镜像：
+     ```text
+     https://dl.naptila.cc/shadowrocket/arknights-ios-bilibili.sgmodule
+     ```
+3. 首页 **「全局路由」** 建议设为 **直连**（首次拉取远程模块与脚本缓存后即可全程直连）。
 
 ## 使用方法
 
