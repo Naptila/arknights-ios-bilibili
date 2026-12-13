@@ -1,0 +1,10 @@
+#!name=明日方舟 iOS B服登录
+#!desc=不越狱使 iOS 原版客户端登录《明日方舟》B服（个人独立工具，与官方无关）
+#!homepage=https://github.com/Naptila/arknights-ios-bilibili
+
+[Script]
+arknights-ios-bilibili-req = type=http-request,pattern=^https://(?:ak-conf\.hypergryph\.com/ak-bili-panel(?:/.*)?|game-config\.hypergryph\.com/api/remote_config(?:/.*)?|wpg-api\.biligame\.com/__akbili_(?:u8|gs)/[^?#]*|as\.hypergryph\.com/(?:general/v1/(?:gen_scan/login|scan_status)|user/(?:auth/v[12]/(?:token_by_[^/?#]+|one_login)|info/v1/(?:basic|additional|need_cloud_auth|app_check|logout|bind_device|switch_device_check)|oauth2/v[12]/grant|online/v1/loginout)))(?:\?.*)?$,requires-body=1,max-size=-1,timeout=15,script-path=https://raw.githubusercontent.com/Naptila/arknights-ios-bilibili/main/shadowrocket/arknights-ios-bilibili.js
+arknights-ios-bilibili-resp = type=http-response,pattern=^https://(?:ak-conf\.hypergryph\.com/ak-bili-panel(?:/.*)?|game-config\.hypergryph\.com/api/remote_config(?:/.*)?|wpg-api\.biligame\.com/__akbili_(?:u8|gs)/[^?#]*|as\.hypergryph\.com/(?:general/v1/(?:gen_scan/login|scan_status)|user/(?:auth/v[12]/(?:token_by_[^/?#]+|one_login)|info/v1/(?:basic|additional|need_cloud_auth|app_check|logout|bind_device|switch_device_check)|oauth2/v[12]/grant|online/v1/loginout)))(?:\?.*)?$,requires-body=1,max-size=-1,timeout=15,script-path=https://raw.githubusercontent.com/Naptila/arknights-ios-bilibili/main/shadowrocket/arknights-ios-bilibili.js
+
+[MITM]
+hostname = %APPEND% ak-conf.hypergryph.com, game-config.hypergryph.com, as.hypergryph.com, wpg-api.biligame.com

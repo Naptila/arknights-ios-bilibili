@@ -1,0 +1,44 @@
+# arknights-ios-bilibili
+
+> [!WARNING]
+> **本项目仅作个人留存，请勿搬运至 B 站、小红书等平台或用于任何商业用途。**
+> **本项目为个人独立开源项目，与《明日方舟》、鹰角网络（Hypergryph）以及哔哩哔哩（Bilibili）官方均无任何关联。**
+
+在不越狱、不修改 IPA、不重签名客户端的前提下，通过 **Quantumult X** 或 **Shadowrocket** 订阅规则，使 iOS 原版客户端登录《明日方舟》B 服账号（无需登录官服账号）。
+
+## Quantumult X 配置
+
+1. 在 **设置 -> MitM** 中生成、安装并前往 iOS `设置 -> 通用 -> 关于本机 -> 证书信任设置` 信任根证书。
+2. 在 **设置 -> 重写 -> 引用 -> `+`** 中添加订阅链接：
+   ```text
+   https://raw.githubusercontent.com/Naptila/arknights-ios-bilibili/main/quantumultx/arknights-ios-bilibili.conf
+   ```
+3. 开启 **MitM** 与 **重写** 总开关。
+
+## Shadowrocket 配置
+
+1. 在 **配置 -> 当前配置 `(i)` -> HTTPS 解密** 中开启开关，生成、安装并在 iOS 证书信任设置中信任 CA 证书。
+2. 在 **配置 -> 模块 -> `+`** 中添加并启用模块链接：
+   ```text
+   https://raw.githubusercontent.com/Naptila/arknights-ios-bilibili/main/shadowrocket/arknights-ios-bilibili.sgmodule
+   ```
+3. 首页 **「全局路由」** 建议设为 **直连**（首次拉取远程模块与脚本需可访问 GitHub，缓存后即可全程直连）。
+
+## 使用方法
+
+1. 开启（或重连）Quantumult X / Shadowrocket。
+2. 用 **Safari** 打开控制面板并点击 **「B站 App 扫码登录」**：
+   ```text
+   https://ak-conf.hypergryph.com/ak-bili-panel
+   ```
+3. 彻底划掉《明日方舟》后台并重新打开，出现登录弹窗时点击界面上的**二维码图标**即可进入 B 服。
+4. **切回官服**：关闭 VPN（或关闭订阅规则/模块）后重启游戏即可。
+
+> [!IMPORTANT]
+> 请勿在 B 服模式下通过 iOS App Store 进行游戏内充值，充值请使用安卓端或 B 站官方渠道。
+
+## 协议与免责声明
+
+- 基于 **GNU GPL v3.0** 协议开源，详见 [LICENSE](LICENSE)。
+- 本项目与《明日方舟》、鹰角网络（Hypergryph）及哔哩哔哩（Bilibili）均无任何隶属、合作或授权关系。
+- B 站登录凭据仅保存在本地代理工具存储中，可随时在控制面板点击 **「清除凭据」** 删除；使用风险由使用者自行承担。
