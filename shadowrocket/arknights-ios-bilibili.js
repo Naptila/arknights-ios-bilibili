@@ -38,7 +38,7 @@
 
     const PANEL_RE = /^https:\/\/ak-conf\.hypergryph\.com\/ak-bili-panel(\/[^?#]*)?(?:\?([^#]*))?$/;
     const PROXY_U8_RE = /^https:\/\/wpg-api\.biligame\.com\/__akbili_u8(\/[^?#]*)?(?:\?([^#]*))?$/;
-    const AUTH_JUMP_RE = /^https:\/\/as\.hypergryph\.com(\/(?:general\/v1\/(?:gen_scan\/login|scan_status)|user\/(?:auth\/v[12]\/(?:token_by_[^/?#]+|one_login)|info\/v1\/(?:basic|additional|need_cloud_auth|app_check|logout|bind_device|switch_device_check)|oauth2\/v[12]\/grant|online\/v1\/loginout)))(?:\?([^#]*))?$/i;
+    const AUTH_JUMP_RE = /^https:\/\/as\.hypergryph\.com(\/(?:general\/v1\/(?:gen_scan\/login|scan_status)|user\/(?:auth\/v[12]\/token_by_scan_code|info\/v1\/(?:basic|logout)|oauth2\/v[12]\/grant|online\/v1\/loginout)))(?:\?([^#]*))?$/i;
     const NET_CFG_RE = /^(https:\/\/game-config\.hypergryph\.com\/api\/remote_config\/[^/]+\/[^/]+)\/([^/]+)\/([^/]+)\/network_config(?:\?([^#]*))?$/;
     const REMOTE_CFG_RE = /^https:\/\/game-config\.hypergryph\.com\/api\/remote_config(?:\/[^?#]*)?(?:\?([^#]*))?$/;
 
@@ -286,12 +286,9 @@
                     uid: String(p.cred.uid),
                     accessKey: String(p.cred.accessKey),
                     nick: String(p.cred.nick || p.cred.uid),
-                    expires: Number(p.cred.expires || 0),
-                    updatedAt: Number(p.cred.updatedAt || 0),
                 } : null,
                 pendingQr: isPlainObject(p.pendingQr) && p.pendingQr.ticket ? {
                     ticket: String(p.pendingQr.ticket),
-                    createdAt: Number(p.pendingQr.createdAt || 0),
                 } : null,
                 routes: {
                     u8Base: String(r.u8Base || def.routes.u8Base),
@@ -488,7 +485,7 @@
         const gameBaseId = data.game_base_id !== undefined && data.game_base_id !== null ? String(data.game_base_id) : "";
         const sep = redirectUrl.indexOf("?") === -1 ? "?" : "&";
         const qrContent = redirectUrl + sep + "ticket=" + quoteStrict(ticket) + "&fromNative=false&id=" + quoteStrict(gameBaseId);
-        state.pendingQr = { ticket, createdAt: Date.now() };
+        state.pendingQr = { ticket };
         saveState(state);
         return { ok: true, qrText: qrContent };
     }
@@ -515,8 +512,6 @@
                 uid: String(data.uid),
                 accessKey: String(data.access_key),
                 nick: String(data.uname || data.uid),
-                expires: Number(data.expires || (Math.floor(Date.now() / 1000) + 30 * 86400)),
-                updatedAt: Date.now(),
             };
             state.pendingQr = null;
             saveState(state);
@@ -541,7 +536,6 @@
                 cred.uid = String(data.uid);
                 if (data.access_key) cred.accessKey = String(data.access_key);
                 if (data.uname) cred.nick = String(data.uname);
-                cred.updatedAt = Date.now();
                 state.cred = cred;
                 saveState(state);
             }
@@ -575,10 +569,7 @@
         const prefix = match[1];
         const qs = match[4] ? "?" + match[4] : "";
 
-        let up = await fetchDirect(prefix + "/bilibili/Android/network_config" + qs, "GET", $request.headers);
-        if (Number(up.statusCode) !== 200) {
-            up = await fetchDirect(prefix + "/bilibili/iOS/network_config" + qs, "GET", $request.headers);
-        }
+        const up = await fetchDirect(prefix + "/bilibili/Android/network_config" + qs, "GET", $request.headers);
         let bodyText = typeof up.body === "string" ? up.body : "";
 
         if (Number(up.statusCode) === 200) {
@@ -594,22 +585,17 @@
                                 if (offObj.hv) biliObj.hv = offObj.hv;
                                 if (offObj.pkgIOS) biliObj.pkgIOS = offObj.pkgIOS;
                                 if (!biliObj.as && offObj.as) biliObj.as = offObj.as;
-                                if (offObj.hotUpdateUrl) biliObj.hotUpdateUrl = offObj.hotUpdateUrl;
-                                if (offObj.htUdtVerUrl) biliObj.htUdtVerUrl = offObj.htUdtVerUrl;
-                                if (offObj.packageDownloadUrlIOS) biliObj.packageDownloadUrlIOS = offObj.packageDownloadUrlIOS;
-                                if (!biliObj.sdkServerUrl && offObj.sdkServerUrl) biliObj.sdkServerUrl = offObj.sdkServerUrl;
                             }
                         }
                     } catch (_) {}
 
-                    const u8Url = String(biliObj.u8 || biliObj.u8ServerUrl || "").replace(/\/+$/, "");
+                    const u8Url = String(biliObj.u8 || "").replace(/\/+$/, "");
                     if (u8Url && u8Url !== state.routes.u8Base) {
                         state.routes.u8Base = u8Url;
                         saveState(state);
                     }
 
                     if (biliObj.u8 !== undefined) biliObj.u8 = PROXY_U8_BASE;
-                    if (biliObj.u8ServerUrl !== undefined) biliObj.u8ServerUrl = PROXY_U8_BASE;
                     bodyText = JSON.stringify(biliObj);
                 }
             } catch (_) {}
@@ -686,20 +672,13 @@
         const state = loadState();
         if (!hasCred(state)) return null;
 
-        const biliUid = (state.cred && state.cred.uid) ? String(state.cred.uid) : "100000001";
-        const biliNick = (state.cred && state.cred.nick) ? String(state.cred.nick) : "B服玩家";
+        const biliUid = String(state.cred.uid);
+        const biliNick = String(state.cred.nick || biliUid);
         const mockScanId = "ak_bili_jump_" + biliUid;
         const mockScanCode = "ak_bili_scancode_" + biliUid;
         const mockToken = "ak_bili_mock_token_" + biliUid;
         const mockCode = "ak_bili_mock_code_" + biliUid;
         const mockDeviceToken = "ak_bili_mock_dev_" + biliUid;
-
-        let reqObj = {};
-        try { reqObj = JSON.parse(($request && $request.body) || "{}"); } catch (_) {}
-        const reqPhone = typeof reqObj.phone === "string" && reqObj.phone.length >= 4
-            ? reqObj.phone.slice(0, 3) + "****" + reqObj.phone.slice(-4)
-            : "138****0000";
-        const reqEmail = typeof reqObj.email === "string" ? reqObj.email : "";
 
         let data = {};
         if (/^\/general\/v1\/gen_scan\/login$/i.test(apiPath)) {
@@ -709,7 +688,7 @@
             };
         } else if (/^\/general\/v1\/scan_status$/i.test(apiPath)) {
             data = { scanCode: mockScanCode };
-        } else if (/^\/user\/auth\/v[12]\/(?:token_by_|one_login)/i.test(apiPath)) {
+        } else if (/^\/user\/auth\/v[12]\/token_by_scan_code$/i.test(apiPath)) {
             data = {
                 token: mockToken,
                 hgId: biliUid,
@@ -717,25 +696,19 @@
                 rememberLogin: false,
                 isTemporary: true,
             };
-        } else if (/^\/user\/info\/v1\/(?:basic|additional)$/i.test(apiPath)) {
+        } else if (/^\/user\/info\/v1\/basic$/i.test(apiPath)) {
             data = {
                 hgId: biliUid,
-                phone: reqPhone,
-                email: reqEmail,
+                phone: "138****0000",
+                email: "",
                 identityNum: "110101********0000",
                 identityName: biliNick,
                 isMinor: false,
                 isLatestUserAgreement: true,
                 updatedAgreement: [],
             };
-        } else if (/^\/user\/info\/v1\/need_cloud_auth$/i.test(apiPath)) {
-            data = { needCloudAuth: false, need: false };
         } else if (/^\/user\/oauth2\/v[12]\/grant$/i.test(apiPath)) {
             data = { uid: biliUid, code: mockCode, token: mockToken };
-        } else if (/^\/user\/info\/v1\/app_check$/i.test(apiPath)) {
-            data = { ts: Math.floor(Date.now() / 1000) };
-        } else if (/^\/user\/info\/v1\/(?:bind_device|switch_device_check)$/i.test(apiPath)) {
-            data = { deviceToken: mockDeviceToken, needCheck: false };
         }
 
         return JSON.stringify({ status: 0, type: "A", msg: "OK", data });
@@ -803,7 +776,7 @@ ol.steps{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--muted);line
       <li>点击「B站 App 扫码登录」，使用哔哩哔哩 App 扫码确认。</li>
       <li>彻底划掉游戏后台并重新打开。</li>
       <li>出现登录弹窗时点击界面上的二维码图标，即可直接进入 B 服。</li>
-      <li>如需切回官服，关闭 VPN 后重启游戏即可。</li>
+      <li>进入游戏大厅后可直接关闭 VPN 正常游玩；如需切回官服，关闭 VPN 后重启游戏即可。</li>
     </ol>
   </div>
   <p class="foot">GitHub：<a href="https://github.com/Naptila/arknights-ios-bilibili" target="_blank" rel="noopener">https://github.com/Naptila/arknights-ios-bilibili</a></p>
