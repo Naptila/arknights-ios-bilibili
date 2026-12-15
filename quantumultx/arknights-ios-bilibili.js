@@ -26,6 +26,7 @@
         u8SubChannel: "2",
         u8World: "2",
         u8AppKey: "ea3e65c0259e6ae1a6eabca899fcb6b0",
+        battleKey: "pM6Umv*^hVQuB6t&",
         bili: {
             qrGenUrl: "https://wpg-api.biligame.com/api/pcg/qrcode/login/generate",
             qrPollUrl: "https://wpg-api.biligame.com/api/pcg/qrcode/login/status/poll",
@@ -79,6 +80,20 @@
     function hex2(b) {
         const v = b & 0xff;
         return (v < 16 ? "0" : "") + v.toString(16);
+    }
+
+    function hexToBytes(hex) {
+        const out = new Uint8Array(hex.length >>> 1);
+        for (let i = 0; i < out.length; i++) {
+            out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+        }
+        return out;
+    }
+
+    function bytesToHexUpper(bytes) {
+        let out = "";
+        for (let i = 0; i < bytes.length; i++) out += hex2(bytes[i]);
+        return out.toUpperCase();
     }
 
     function utf8ToBytes(str) {
@@ -250,6 +265,208 @@
         return md5Hex(plain + appKey);
     }
 
+    const AES128 = (() => {
+        const SBOX = new Uint8Array(256);
+        const INV_SBOX = new Uint8Array(256);
+        const RCON = [0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x1b, 0x36];
+        const xtime = (a) => ((a << 1) ^ (a & 0x80 ? 0x1b : 0)) & 0xff;
+        const gmul = (a, b) => {
+            let p = 0;
+            for (let i = 0; i < 8; i++) {
+                if (b & 1) p ^= a;
+                a = xtime(a);
+                b >>>= 1;
+            }
+            return p;
+        };
+        const rotl8 = (x, n) => ((x << n) | (x >>> (8 - n))) & 0xff;
+        const pow = new Uint8Array(256);
+        const log = new Uint8Array(256);
+        for (let i = 0, x = 1; i < 255; i++) {
+            pow[i] = x;
+            log[x] = i;
+            x = gmul(x, 3);
+        }
+        pow[255] = 1;
+        for (let i = 0; i < 256; i++) {
+            const inv = i === 0 ? 0 : pow[255 - log[i]];
+            const s = inv ^ rotl8(inv, 1) ^ rotl8(inv, 2) ^ rotl8(inv, 3) ^ rotl8(inv, 4) ^ 0x63;
+            SBOX[i] = s;
+            INV_SBOX[s] = i;
+        }
+        function expandKey(keyBytes) {
+            const w = new Uint8Array(176);
+            for (let i = 0; i < 16; i++) w[i] = keyBytes[i];
+            for (let i = 16, r = 0; i < 176; i += 4) {
+                let t0 = w[i - 4], t1 = w[i - 3], t2 = w[i - 2], t3 = w[i - 1];
+                if (i % 16 === 0) {
+                    const tmp = SBOX[t0];
+                    t0 = SBOX[t1] ^ RCON[r++];
+                    t1 = SBOX[t2];
+                    t2 = SBOX[t3];
+                    t3 = tmp;
+                }
+                w[i] = w[i - 16] ^ t0;
+                w[i + 1] = w[i - 15] ^ t1;
+                w[i + 2] = w[i - 14] ^ t2;
+                w[i + 3] = w[i - 13] ^ t3;
+            }
+            return w;
+        }
+        function addRoundKey(s, w, off) {
+            for (let i = 0; i < 16; i++) s[i] ^= w[off + i];
+        }
+        function encBlock(block, w) {
+            const s = Uint8Array.from(block);
+            addRoundKey(s, w, 0);
+            for (let r = 1; r <= 10; r++) {
+                for (let i = 0; i < 16; i++) s[i] = SBOX[s[i]];
+                let t = s[1]; s[1] = s[5]; s[5] = s[9]; s[9] = s[13]; s[13] = t;
+                t = s[2]; s[2] = s[10]; s[10] = t; t = s[6]; s[6] = s[14]; s[14] = t;
+                t = s[15]; s[15] = s[11]; s[11] = s[7]; s[7] = s[3]; s[3] = t;
+                if (r < 10) {
+                    for (let c = 0; c < 16; c += 4) {
+                        const a0 = s[c], a1 = s[c + 1], a2 = s[c + 2], a3 = s[c + 3];
+                        const x = a0 ^ a1 ^ a2 ^ a3;
+                        s[c] ^= x ^ xtime(a0 ^ a1);
+                        s[c + 1] ^= x ^ xtime(a1 ^ a2);
+                        s[c + 2] ^= x ^ xtime(a2 ^ a3);
+                        s[c + 3] ^= x ^ xtime(a3 ^ a0);
+                    }
+                }
+                addRoundKey(s, w, r * 16);
+            }
+            return s;
+        }
+        function decBlock(block, w) {
+            const s = Uint8Array.from(block);
+            addRoundKey(s, w, 160);
+            for (let r = 9; r >= 0; r--) {
+                let t = s[13]; s[13] = s[9]; s[9] = s[5]; s[5] = s[1]; s[1] = t;
+                t = s[2]; s[2] = s[10]; s[10] = t; t = s[6]; s[6] = s[14]; s[14] = t;
+                t = s[3]; s[3] = s[7]; s[7] = s[11]; s[11] = s[15]; s[15] = t;
+                for (let i = 0; i < 16; i++) s[i] = INV_SBOX[s[i]];
+                addRoundKey(s, w, r * 16);
+                if (r > 0) {
+                    for (let c = 0; c < 16; c += 4) {
+                        const a0 = s[c], a1 = s[c + 1], a2 = s[c + 2], a3 = s[c + 3];
+                        s[c] = gmul(a0, 14) ^ gmul(a1, 11) ^ gmul(a2, 13) ^ gmul(a3, 9);
+                        s[c + 1] = gmul(a0, 9) ^ gmul(a1, 14) ^ gmul(a2, 11) ^ gmul(a3, 13);
+                        s[c + 2] = gmul(a0, 13) ^ gmul(a1, 9) ^ gmul(a2, 14) ^ gmul(a3, 11);
+                        s[c + 3] = gmul(a0, 11) ^ gmul(a1, 13) ^ gmul(a2, 9) ^ gmul(a3, 14);
+                    }
+                }
+            }
+            return s;
+        }
+        function decryptCbc(ct, keyBytes, iv) {
+            if (ct.length === 0 || ct.length % 16 !== 0) return null;
+            const w = expandKey(keyBytes);
+            const out = new Uint8Array(ct.length);
+            let prev = iv;
+            for (let off = 0; off < ct.length; off += 16) {
+                const blk = ct.subarray(off, off + 16);
+                const dec = decBlock(blk, w);
+                for (let i = 0; i < 16; i++) out[off + i] = dec[i] ^ prev[i];
+                prev = blk;
+            }
+            const pad = out[out.length - 1];
+            if (pad < 1 || pad > 16) return null;
+            for (let i = out.length - pad; i < out.length; i++) {
+                if (out[i] !== pad) return null;
+            }
+            return out.subarray(0, out.length - pad);
+        }
+        function encryptCbc(pt, keyBytes, iv, origCt, startOff) {
+            const w = expandKey(keyBytes);
+            const pad = 16 - (pt.length % 16);
+            const paddedLen = pt.length + pad;
+            const start = (origCt && origCt.length === paddedLen && startOff > 0) ? (startOff & ~15) : 0;
+            const out = new Uint8Array(paddedLen);
+            if (start > 0) out.set(origCt.subarray(0, start), 0);
+            let prev = start > 0 ? origCt.subarray(start - 16, start) : iv;
+            const blk = new Uint8Array(16);
+            for (let off = start; off < paddedLen; off += 16) {
+                for (let i = 0; i < 16; i++) {
+                    const b = off + i < pt.length ? pt[off + i] : pad;
+                    blk[i] = b ^ prev[i];
+                }
+                const enc = encBlock(blk, w);
+                out.set(enc, off);
+                prev = enc;
+            }
+            return out;
+        }
+        return { decryptCbc, encryptCbc };
+    })();
+
+    const PLATFORM_KEY_BYTES = [0x70, 0x6c, 0x61, 0x74, 0x66, 0x6f, 0x72, 0x6d];
+
+    function patchTopLevelPlatformByte(bytes) {
+        const n = bytes.length;
+        let depth = 0;
+        let inStr = false;
+        let i = 0;
+        while (i < n) {
+            const b = bytes[i];
+            if (inStr) {
+                if (b === 0x5c) { i += 2; continue; }
+                if (b === 0x22) inStr = false;
+                i++;
+                continue;
+            }
+            if (b === 0x7b || b === 0x5b) { depth++; i++; continue; }
+            if (b === 0x7d || b === 0x5d) { depth--; i++; continue; }
+            if (b === 0x22) {
+                if (depth === 1 && i + 10 < n && bytes[i + 9] === 0x22) {
+                    let match = true;
+                    for (let k = 0; k < 8; k++) {
+                        if (bytes[i + 1 + k] !== PLATFORM_KEY_BYTES[k]) { match = false; break; }
+                    }
+                    if (match) {
+                        let j = i + 10;
+                        while (j < n && (bytes[j] === 0x20 || bytes[j] === 0x09 || bytes[j] === 0x0a || bytes[j] === 0x0d)) j++;
+                        if (j < n && bytes[j] === 0x3a) {
+                            j++;
+                            while (j < n && (bytes[j] === 0x20 || bytes[j] === 0x09 || bytes[j] === 0x0a || bytes[j] === 0x0d)) j++;
+                            if (j < n && bytes[j] === 0x30) {
+                                const next = j + 1 < n ? bytes[j + 1] : 0;
+                                if (next === 0x2c || next === 0x7d || next === 0x20 || next === 0x09 || next === 0x0a || next === 0x0d) {
+                                    bytes[j] = 0x31;
+                                    return j;
+                                }
+                            }
+                        }
+                    }
+                }
+                inStr = true;
+                i++;
+                continue;
+            }
+            i++;
+        }
+        return -1;
+    }
+
+    function rewriteBattleDataHex(hexStr, loginTime) {
+        if (!loginTime || typeof hexStr !== "string") return null;
+        if (hexStr.length < 64 || hexStr.length % 32 !== 0 || !/^[0-9a-fA-F]+$/.test(hexStr)) return null;
+        try {
+            const raw = hexToBytes(hexStr);
+            const ct = raw.subarray(0, raw.length - 16);
+            const iv = raw.subarray(raw.length - 16);
+            const key = hexToBytes(md5Hex(CFG.battleKey + String(loginTime)));
+            const ptBytes = AES128.decryptCbc(ct, key, iv);
+            if (!ptBytes || ptBytes.length < 2 || ptBytes[0] !== 0x7b) return null;
+            const changedIdx = patchTopLevelPlatformByte(ptBytes);
+            if (changedIdx < 0) return null;
+            const newCt = AES128.encryptCbc(ptBytes, key, iv, ct, changedIdx);
+            return bytesToHexUpper(newCt) + bytesToHexUpper(iv);
+        } catch (_) {
+            return null;
+        }
+    }
+
     // ── State Storage ─────────────────────────────────────────
 
     function makeDefaultState() {
@@ -260,6 +477,7 @@
                 u8Base: CFG.defaultU8Base,
                 gsBase: CFG.defaultGsBase,
                 hvTpl: CFG.defaultHvTpl,
+                loginTime: "",
             },
         };
     }
@@ -294,6 +512,7 @@
                     u8Base: String(r.u8Base || legacy.biliU8Base || def.routes.u8Base),
                     gsBase: String(r.gsBase || legacy.biliGsBase || def.routes.gsBase),
                     hvTpl: String(r.hvTpl || legacy.biliHvTpl || def.routes.hvTpl),
+                    loginTime: String(r.loginTime || ""),
                 },
             };
         } catch (_) {
@@ -591,6 +810,23 @@
         return null;
     }
 
+    function updateLoginTimeFromResp(state, cleanSub, respText) {
+        if (typeof respText !== "string" || respText.length === 0) return;
+        let lt = "";
+        if (respText.indexOf('"pushFlags"') !== -1) {
+            const m = /"pushFlags"\s*:\s*\{[^}]*"status"\s*:\s*(\d{9,})/.exec(respText);
+            if (m) lt = m[1];
+        }
+        if (!lt && /^\/account\/syncData$/i.test(cleanSub)) {
+            const m = /"ts"\s*:\s*(\d{9,})/.exec(respText.slice(0, 128));
+            if (m) lt = m[1];
+        }
+        if (lt && lt !== state.routes.loginTime) {
+            state.routes.loginTime = lt;
+            saveState(state);
+        }
+    }
+
     async function handleProxyGs(subPath, qs) {
         const state = loadState();
         const base = (state.routes.gsBase || CFG.defaultGsBase).replace(/\/+$/, "");
@@ -598,29 +834,36 @@
         const targetUrl = base + cleanSub + (qs ? "?" + qs : "");
 
         let bodyText = $request.body;
-        if (hasCred(state) && typeof bodyText === "string") {
-            if (/^\/account\/login$/i.test(cleanSub)) {
-                try {
-                    const obj = JSON.parse(bodyText);
-                    if (isPlainObject(obj)) {
+        if (hasCred(state) && typeof bodyText === "string" && bodyText.charCodeAt(0) === 123) {
+            try {
+                const obj = JSON.parse(bodyText);
+                if (isPlainObject(obj)) {
+                    let changed = false;
+                    if (/^\/account\/login$/i.test(cleanSub)) {
                         obj.platform = 1;
+                        changed = true;
                         const resVer = await fetchBiliResVersion(state);
                         if (resVer) obj.assetsVersion = resVer;
-                        bodyText = JSON.stringify(obj);
-                    }
-                } catch (_) {}
-            } else if (/^\/account\/syncData$/i.test(cleanSub)) {
-                try {
-                    const obj = JSON.parse(bodyText);
-                    if (isPlainObject(obj)) {
+                    } else if (obj.platform === 0) {
                         obj.platform = 1;
-                        bodyText = JSON.stringify(obj);
+                        changed = true;
                     }
-                } catch (_) {}
-            }
+                    if (typeof obj.data === "string" && state.routes.loginTime) {
+                        const newHex = rewriteBattleDataHex(obj.data, state.routes.loginTime);
+                        if (newHex) {
+                            obj.data = newHex;
+                            changed = true;
+                        }
+                    }
+                    if (changed) bodyText = JSON.stringify(obj);
+                }
+            } catch (_) {}
         }
 
         const up = await fetchDirect(targetUrl, $request.method || "POST", $request.headers, bodyText);
+        if (Number(up.statusCode) === 200 && typeof up.body === "string") {
+            updateLoginTimeFromResp(state, cleanSub, up.body);
+        }
         return sendEcho(up, typeof up.body === "string" ? up.body : undefined);
     }
 
@@ -885,6 +1128,7 @@ refresh();
         if (path === "/api/clear") {
             state.cred = null;
             state.pendingQr = null;
+            state.routes.loginTime = "";
             saveState(state);
             return jsonReply(200, { ok: true });
         }

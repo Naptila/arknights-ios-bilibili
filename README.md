@@ -16,7 +16,7 @@
      ```
    - 国内备用镜像：
      ```text
-     https://dl.naptila.cc/quantumultx/arknights-ios-bilibili.conf
+     https://dl.naptila.cc/arknights/quantumultx/arknights-ios-bilibili.conf
      ```
 3. 开启 **MitM** 与 **重写** 总开关。
 
@@ -30,7 +30,7 @@
      ```
    - 国内备用镜像：
      ```text
-     https://dl.naptila.cc/shadowrocket/arknights-ios-bilibili.sgmodule
+     https://dl.naptila.cc/arknights/shadowrocket/arknights-ios-bilibili.sgmodule
      ```
 3. 首页 **「全局路由」** 建议设为 **直连**（首次拉取远程模块与脚本缓存后即可全程直连）。
 
