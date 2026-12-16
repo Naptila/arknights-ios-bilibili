@@ -4,7 +4,7 @@
 > **本项目完全免费，禁止商用。**
 > **本项目为个人独立开源项目，与《明日方舟》、鹰角网络（Hypergryph）以及哔哩哔哩（Bilibili）官方均无任何关联。**
 
-在不越狱、不修改 IPA、不重签名客户端的前提下，通过 **Quantumult X** 或 **Shadowrocket** 订阅规则，使 iOS 原版客户端登录《明日方舟》B 服账号（无需登录官服账号）。
+在不越狱、不修改 IPA、不重签名客户端的前提下，通过 **Quantumult X**、**Shadowrocket** 或 **Loon** 订阅规则，使 iOS 原版客户端登录《明日方舟》B 服账号（无需登录官服账号）。
 
 ## Quantumult X 配置
 
@@ -34,9 +34,22 @@
      ```
 3. 首页 **「全局路由」** 建议设为 **直连**（首次拉取远程模块与脚本缓存后即可全程直连）。
 
+## Loon 配置
+
+1. 在 **配置 -> 证书管理** 中生成、安装并前往 iOS `设置 -> 通用 -> 关于本机 -> 证书信任设置` 信任 CA 证书，并开启 **MITM** 与 **脚本** 开关。
+2. 在 **配置 -> 插件 -> `+`** 中添加并启用以下任一插件链接：
+   - GitHub Raw：
+     ```text
+     https://raw.githubusercontent.com/Naptila/arknights-ios-bilibili/main/loon/arknights-ios-bilibili.plugin
+     ```
+   - 国内备用镜像：
+     ```text
+     https://dl.naptila.cc/arknights/loon/arknights-ios-bilibili.plugin
+     ```
+
 ## 使用方法
 
-1. 开启（或重连）Quantumult X / Shadowrocket。
+1. 开启（或重连）Quantumult X / Shadowrocket / Loon。
 2. 用 **Safari** 打开控制面板并点击 **「B站 App 扫码登录」**：
    ```text
    https://ak-conf.hypergryph.com/ak-bili-panel
