@@ -3,7 +3,10 @@
 #!homepage=https://github.com/Naptila/arknights-ios-bilibili
 
 [Script]
-http-request ^https:\/\/(?:ak-conf\.hypergryph\.com\/ak-bili-panel(?:\/.*)?|game-config\.hypergryph\.com\/api\/remote_config(?:\/.*)?|wpg-api\.biligame\.com\/__akbili_u8\/[^?#]*|as\.hypergryph\.com\/(?:general\/v1\/(?:gen_scan\/login|scan_status)|user\/(?:auth\/v[12]\/token_by_scan_code|info\/v1\/(?:basic|logout)|oauth2\/v[12]\/grant|online\/v1\/loginout)))(?:\?.*)?$ script-path=https://raw.githubusercontent.com/Naptila/arknights-ios-bilibili/main/loon/arknights-ios-bilibili.js?v=2, requires-body=true, timeout=15, tag=明日方舟 iOS B服登录
+http-request ^https:\/\/ak-conf\.hypergryph\.com\/ak-bili-panel script-path=https://raw.githubusercontent.com/Naptila/arknights-ios-bilibili/main/loon/arknights-ios-bilibili.js?v=3, timeout=15, tag=ak-bili-panel, enable=true
+http-request ^https:\/\/game-config\.hypergryph\.com\/api\/remote_config script-path=https://raw.githubusercontent.com/Naptila/arknights-ios-bilibili/main/loon/arknights-ios-bilibili.js?v=3, timeout=15, tag=ak-bili-config, enable=true
+http-request ^https:\/\/wpg-api\.biligame\.com\/__akbili_u8\/ script-path=https://raw.githubusercontent.com/Naptila/arknights-ios-bilibili/main/loon/arknights-ios-bilibili.js?v=3, requires-body=true, timeout=15, tag=ak-bili-u8, enable=true
+http-request ^https:\/\/as\.hypergryph\.com\/(?:general\/v1\/(?:gen_scan\/login|scan_status)|user\/(?:auth\/v[12]\/token_by_scan_code|info\/v1\/(?:basic|logout)|oauth2\/v[12]\/grant|online\/v1\/loginout)) script-path=https://raw.githubusercontent.com/Naptila/arknights-ios-bilibili/main/loon/arknights-ios-bilibili.js?v=3, timeout=15, tag=ak-bili-auth, enable=true
 
 [MITM]
 hostname = ak-conf.hypergryph.com, game-config.hypergryph.com, as.hypergryph.com, wpg-api.biligame.com
